@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Roselia 控制台</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --panel: #ffffff;
+    --line: #e4e7ec;
+    --text: #1c2430;
+    --muted: #6b7686;
+    --accent: #3b6cf6;
+    --ok: #16a34a;
+    --warn: #d97706;
+    --err: #dc2626;
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171c;
+      --panel: #1b1f26;
+      --line: #2a3038;
+      --text: #e6eaf0;
+      --muted: #8b95a5;
+      --accent: #6b93ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  header {
+    display: flex; align-items: center; gap: 16px;
+    padding: 14px 22px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; z-index: 10;
+  }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; letter-spacing: .3px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 10px; border-radius: 999px;
+    background: var(--bg); border: 1px solid var(--line);
+    font-size: 12px; color: var(--muted);
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+  .dot.on { background: var(--ok); }
+  .dot.off { background: var(--err); }
+  main { padding: 20px 22px 60px; max-width: 1180px; margin: 0 auto; }
+  nav { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 18px; }
+  nav button {
+    border: 1px solid transparent; background: transparent; color: var(--muted);
+    padding: 7px 14px; border-radius: 8px; cursor: pointer; font-size: 13px;
+  }
+  nav button:hover { background: var(--panel); color: var(--text); }
+  nav button.active {
+    background: var(--panel); color: var(--accent);
+    border-color: var(--line); font-weight: 600;
+  }
+  section { display: none; }
+  section.active { display: block; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 16px 18px;
+  }
+  .card h3 { margin: 0 0 10px; font-size: 13px; color: var(--muted); font-weight: 500; }
+  .kpi { font-size: 24px; font-weight: 600; letter-spacing: -.5px; }
+  .kpi small { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  tr:last-child td { border-bottom: none; }
+  .tag {
+    display: inline-block; padding: 1px 8px; border-radius: 6px;
+    background: var(--bg); border: 1px solid var(--line);
+    font-size: 11px; color: var(--muted);
+  }
+  .tag.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 30%, transparent); }
+  .tag.off { color: var(--err); border-color: color-mix(in srgb, var(--err) 30%, transparent); }
+  button.btn {
+    background: var(--accent); color: #fff; border: none;
+    padding: 7px 14px; border-radius: 8px; cursor: pointer; font-size: 13px;
+  }
+  button.btn.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+  button.btn:disabled { opacity: .5; cursor: not-allowed; }
+  input, textarea, select {
+    width: 100%; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text);
+    font-family: inherit; font-size: 13px;
+  }
+  textarea { resize: vertical; min-height: 70px; }
+  #logs {
+    background: #0f1318; color: #d6dee8; border-radius: var(--radius);
+    padding: 14px; height: 460px; overflow-y: auto;
+    font-family: "Cascadia Code", Consolas, monospace; font-size: 12px;
+    line-height: 1.65;
+  }
+  #logs .lv-ERROR { color: #ff8b8b; }
+  #logs .lv-WARNING { color: #ffd479; }
+  #logs .lv-INFO { color: #d6dee8; }
+  #logs .lv-DEBUG { color: #7b8798; }
+  #logs .t { color: #6b7686; margin-right: 8px; }
+  #logs .n { color: #7fb3ff; margin-right: 8px; }
+  .chat-box { display: flex; flex-direction: column; height: 460px; }
+  #chatLog { flex: 1; overflow-y: auto; padding: 4px 2px; }
+  .msg { margin: 8px 0; display: flex; gap: 8px; }
+  .msg .who { flex: 0 0 40px; color: var(--muted); font-size: 12px; padding-top: 2px; }
+  .msg .body { background: var(--bg); padding: 8px 12px; border-radius: 10px; max-width: 76%; white-space: pre-wrap; }
+  .msg.me { flex-direction: row-reverse; }
+  .msg.me .body { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .row { display: flex; gap: 8px; margin-top: 10px; }
+  .row input { flex: 1; }
+  .muted { color: var(--muted); font-size: 12px; }
+  code { background: var(--bg); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  .scope { cursor: pointer; color: var(--accent); }
+  .empty { color: var(--muted); padding: 20px; text-align: center; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Roselia 控制台</h1>
+  <span class="pill"><span id="connDot" class="dot"></span><span id="connText">连接中</span></span>
+  <span class="pill" id="selfId">self_id —</span>
+  <span class="pill" id="uptime">—</span>
+  <span style="flex:1"></span>
+  <span class="muted" id="ver"></span>
+</header>
+
+<main>
+  <nav>
+    <button data-tab="overview" class="active">概览</button>
+    <button data-tab="plugins">插件</button>
+    <button data-tab="memory">记忆</button>
+    <button data-tab="tasks">任务</button>
+    <button data-tab="tools">工具</button>
+    <button data-tab="config">配置</button>
+    <button data-tab="chat">对话</button>
+    <button data-tab="logs">日志</button>
+  </nav>
+
+  <section id="overview" class="active">
+    <div class="grid" id="kpis"></div>
+    <div class="card" style="margin-top:14px">
+      <h3>运行详情</h3>
+      <table><tbody id="statusTable"></tbody></table>
+    </div>
+  </section>
+
+  <section id="plugins">
+    <div class="card">
+      <h3>已加载插件</h3>
+      <table>
+        <thead><tr><th>名称</th><th>说明</th><th>处理器</th><th>工具</th><th>状态</th><th></th></tr></thead>
+        <tbody id="pluginTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="memory">
+    <div class="grid" id="memKpis"></div>
+    <div class="card" style="margin-top:14px">
+      <h3>会话（点一行看内容）</h3>
+      <table>
+        <thead><tr><th>作用域</th><th>消息数</th><th>最近活跃</th><th></th></tr></thead>
+        <tbody id="scopeTable"></tbody>
+      </table>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h3 id="msgTitle">消息内容</h3>
+      <div id="msgList" class="empty">选择上面的会话</div>
+    </div>
+  </section>
+
+  <section id="tasks">
+    <div class="card">
+      <h3>定时任务</h3>
+      <table>
+        <thead><tr><th>名称</th><th>来源</th><th>计划</th><th>下次</th><th>次数</th><th></th></tr></thead>
+        <tbody id="taskTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="tools">
+    <div class="card">
+      <h3>可被模型调用的工具</h3>
+      <table>
+        <thead><tr><th>名称</th><th>说明</th><th>插件</th><th>必填参数</th></tr></thead>
+        <tbody id="toolTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="config">
+    <div class="card">
+      <h3>常用配置（保存后立即生效）</h3>
+      <table><tbody id="configTable"></tbody></table>
+      <div class="row">
+        <button class="btn" id="saveConfig">保存修改</button>
+        <button class="btn ghost" id="reloadConfig">重新读取</button>
+      </div>
+      <p class="muted" style="margin-top:10px">
+        更多配置项请直接编辑 <code>config/roselia.yaml</code>，保存后 2 秒内自动热重载。
+      </p>
+    </div>
+  </section>
+
+  <section id="chat">
+    <div class="card">
+      <h3>调试对话（不经过 QQ，不会发给任何人）</h3>
+      <div class="chat-box">
+        <div id="chatLog"></div>
+        <div class="row">
+          <input id="chatInput" placeholder="说点什么…" />
+          <button class="btn" id="chatSend">发送</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="logs">
+    <div class="card" style="padding:0;border:none;background:transparent">
+      <div id="logs"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = (sel) => document.querySelector(sel);
+const api = async (path, options = {}) => {
+  const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...options });
+  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  return res.json();
+};
+
+/* ---------------- tabs ---------------- */
+document.querySelectorAll("nav button").forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll("nav button").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll("section").forEach((s) => s.classList.remove("active"));
+    btn.classList.add("active");
+    $("#" + btn.dataset.tab).classList.add("active");
+    if (btn.dataset.tab === "memory") loadMemory();
+    if (btn.dataset.tab === "tasks") loadTasks();
+    if (btn.dataset.tab === "tools") loadTools();
+    if (btn.dataset.tab === "config") loadConfig();
+    if (btn.dataset.tab === "plugins") loadPlugins();
+  };
+});
+
+/* ---------------- status ---------------- */
+const fmtUptime = (s) => {
+  s = Math.floor(s);
+  const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (d) return `${d}天${h}时`;
+  if (h) return `${h}时${m}分`;
+  return `${m}分${s % 60}秒`;
+};
+
+async function loadStatus() {
+  try {
+    const s = await api("/api/status");
+    $("#connDot").className = "dot " + (s.connected ? "on" : "off");
+    $("#connText").textContent = s.connected ? "已连接" : "未连接";
+    $("#selfId").textContent = "self_id " + (s.self_id || "—");
+    $("#uptime").textContent = "运行 " + fmtUptime(s.uptime);
+    $("#ver").textContent = "v" + s.version;
+    const mem = s.memory || {}, llm = s.llm || {};
+    $("#kpis").innerHTML = [
+      kpi("消息", s.messages, "条"),
+      kpi("插件", s.plugins.length, "个"),
+      kpi("处理器", s.handlers, "个"),
+      kpi("记忆", mem.messages || 0, "条对话"),
+      kpi("模型调用", llm.calls || 0, "次"),
+      kpi("错误", s.errors, "次"),
+    ].join("");
+
+    const rows = [
+      ["协议", `${s.protocol.protocol} / ${s.protocol.mode || "-"}`],
+      ["模型", `${llm.provider || "-"} / ${llm.model || "-"}`],
+      ["token 用量", `入 ${llm.prompt_tokens || 0} · 出 ${llm.completion_tokens || 0}`],
+      ["工具", `${(s.tools || {}).tools || 0} 个可用，调用 ${(s.tools || {}).calls || 0} 次`],
+      ["消息分发", `${s.bus.emitted} 次（异常 ${s.bus.errors} / 超时 ${s.bus.timeouts}）`],
+      ["记忆库", mem.enabled ? `${mem.path} · ${mem.size_kb || 0} KB · ${mem.fts ? "FTS5" : "LIKE"}` : "未启用"],
+      ["定时任务", `${(s.scheduler || {}).count || 0} 个`],
+    ];
+    $("#statusTable").innerHTML = rows.map(([k, v]) => `<tr><th style="width:120px">${k}</th><td>${v}</td></tr>`).join("");
+  } catch (e) {
+    $("#connDot").className = "dot off";
+    $("#connText").textContent = "连接失败";
+  }
+}
+const kpi = (label, value, unit) =>
+  `<div class="card"><h3>${label}</h3><div class="kpi">${value}<small>${unit || ""}</small></div></div>`;
+
+/* ---------------- plugins ---------------- */
+async function loadPlugins() {
+  const { plugins } = await api("/api/plugins");
+  $("#pluginTable").innerHTML = plugins.map((p) => `
+    <tr>
+      <td><strong>${p.name}</strong><br><span class="muted">${p.module || ""}</span></td>
+      <td>${p.description || "-"}</td>
+      <td>${p.handlers}</td>
+      <td>${p.tools}</td>
+      <td>${p.enabled ? '<span class="tag ok">启用</span>' : '<span class="tag off">停用</span>'}</td>
+      <td style="white-space:nowrap">
+        <button class="btn ghost" data-reload="${p.name}">重载</button>
+        <button class="btn ghost" data-toggle="${p.name}" data-on="${p.enabled ? 1 : 0}">
+          ${p.enabled ? "停用" : "启用"}
+        </button>
+      </td>
+    </tr>`).join("") || `<tr><td colspan="6" class="empty">没有插件</td></tr>`;
+
+  document.querySelectorAll("[data-reload]").forEach((b) => {
+    b.onclick = async () => {
+      b.disabled = true;
+      await api(`/api/plugins/${b.dataset.reload}/reload`, { method: "POST" });
+      b.disabled = false;
+      loadPlugins();
+    };
+  });
+  document.querySelectorAll("[data-toggle]").forEach((b) => {
+    b.onclick = async () => {
+      const enabled = b.dataset.on === "1";
+      await api(`/api/plugins/${b.dataset.toggle}/toggle`, {
+        method: "POST", body: JSON.stringify({ enabled: !enabled }),
+      });
+      loadPlugins();
+    };
+  });
+}
+
+/* ---------------- memory ---------------- */
+async function loadMemory() {
+  const { stats, scopes } = await api("/api/memory");
+  $("#memKpis").innerHTML = [
+    kpi("对话", stats.messages || 0, "条"),
+    kpi("事实", stats.facts || 0, "条"),
+    kpi("印象", stats.impressions || 0, "条"),
+    kpi("占用", stats.size_kb || 0, "KB"),
+  ].join("");
+  $("#scopeTable").innerHTML = scopes.map((s) => `
+    <tr>
+      <td><span class="scope" data-scope="${s.scope}">${s.scope}</span></td>
+      <td>${s.n}</td>
+      <td class="muted">${new Date(s.last * 1000).toLocaleString()}</td>
+      <td><button class="btn ghost" data-clear="${s.scope}">清空</button></td>
+    </tr>`).join("") || `<tr><td colspan="4" class="empty">还没有对话记录</td></tr>`;
+
+  document.querySelectorAll("[data-scope]").forEach((el) => {
+    el.onclick = async () => {
+      const scope = el.dataset.scope;
+      const { messages } = await api(`/api/memory/${encodeURIComponent(scope)}?limit=80`);
+      $("#msgTitle").textContent = "消息内容 · " + scope;
+      $("#msgList").className = "";
+      $("#msgList").innerHTML = messages.map((m) => `
+        <div class="msg ${m.role === "assistant" ? "me" : ""}">
+          <div class="who">${m.role === "assistant" ? "bot" : (m.name || "user")}</div>
+          <div class="body">${escapeHtml(m.content)}</div>
+        </div>`).join("") || `<div class="empty">没有消息</div>`;
+    };
+  });
+  document.querySelectorAll("[data-clear]").forEach((b) => {
+    b.onclick = async () => {
+      if (!confirm("确定清空 " + b.dataset.clear + " 的全部消息？")) return;
+      await api(`/api/memory/${encodeURIComponent(b.dataset.clear)}`, { method: "DELETE" });
+      loadMemory();
+    };
+  });
+}
+
+/* ---------------- tasks ---------------- */
+async function loadTasks() {
+  const { tasks } = await api("/api/tasks");
+  $("#taskTable").innerHTML = tasks.map((t) => `
+    <tr>
+      <td>${t.name}</td>
+      <td><span class="tag">${t.plugin || "-"}</span></td>
+      <td class="muted">${t.cron || (t.every ? "每 " + t.every + "s" : "-")}</td>
+      <td class="muted">${t.next_run_text}</td>
+      <td>${t.runs}</td>
+      <td><button class="btn ghost" data-task="${t.id}">删除</button></td>
+    </tr>`).join("") || `<tr><td colspan="6" class="empty">没有任务</td></tr>`;
+  document.querySelectorAll("[data-task]").forEach((b) => {
+    b.onclick = async () => {
+      await api(`/api/tasks/${b.dataset.task}`, { method: "DELETE" });
+      loadTasks();
+    };
+  });
+}
+
+/* ---------------- tools ---------------- */
+async function loadTools() {
+  const { tools } = await api("/api/tools");
+  $("#toolTable").innerHTML = tools.map((t) => `
+    <tr>
+      <td><code>${t.name}</code></td>
+      <td>${t.description || "-"}</td>
+      <td><span class="tag">${t.plugin || "-"}</span></td>
+      <td class="muted">${(t.required || []).join(", ") || "-"}</td>
+    </tr>`).join("") || `<tr><td colspan="4" class="empty">没有工具</td></tr>`;
+}
+
+/* ---------------- config ---------------- */
+const CONFIG_FIELDS = [
+  ["bot.name", "机器人昵称", "text"],
+  ["bot.master", "主人 QQ（逗号分隔）", "list"],
+  ["llm.provider", "模型服务", "text"],
+  ["llm.base_url", "API 地址", "text"],
+  ["llm.model", "模型名", "text"],
+  ["llm.temperature", "温度", "number"],
+  ["llm.max_tokens", "最大输出 token", "number"],
+  ["chat.enable", "启用 AI 对话", "bool"],
+  ["chat.group", "群里回复", "bool"],
+  ["chat.private", "私聊回复", "bool"],
+  ["chat.trigger.at", "被 @ 时回复", "bool"],
+  ["chat.trigger.probability", "随机插话概率", "number"],
+  ["chat.tools.enable", "启用工具调用", "bool"],
+  ["memory.facts.auto_extract", "自动抽取长期记忆", "bool"],
+  ["memory.rag.enable", "启用历史检索", "bool"],
+  ["features.image.enable", "文生图", "bool"],
+  ["features.tts.enable", "语音合成", "bool"],
+];
+
+let configCache = null;
+const pick = (obj, path) => path.split(".").reduce((o, k) => (o == null ? o : o[k]), obj);
+
+async function loadConfig() {
+  const { config } = await api("/api/config");
+  configCache = config;
+  $("#configTable").innerHTML = CONFIG_FIELDS.map(([path, label, type]) => {
+    const value = pick(config, path);
+    let input;
+    if (type === "bool") {
+      input = `<select data-path="${path}" data-kind="bool">
+        <option value="true" ${value ? "selected" : ""}>开启</option>
+        <option value="false" ${!value ? "selected" : ""}>关闭</option>
+      </select>`;
+    } else if (type === "list") {
+      input = `<input data-path="${path}" data-kind="list" value="${Array.isArray(value) ? value.join(",") : (value ?? "")}" />`;
+    } else if (type === "number") {
+      input = `<input data-path="${path}" data-kind="number" type="number" step="0.05" value="${value ?? ""}" />`;
+    } else {
+      input = `<input data-path="${path}" data-kind="text" value="${escapeAttr(value ?? "")}" />`;
+    }
+    return `<tr><th style="width:220px">${label}<br><span class="muted">${path}</span></th><td>${input}</td></tr>`;
+  }).join("");
+}
+
+$("#saveConfig").onclick = async () => {
+  const updates = {};
+  document.querySelectorAll("[data-path]").forEach((el) => {
+    const path = el.dataset.path;
+    const kind = el.dataset.kind || "text";
+    let value = el.value;
+    if (kind === "bool") value = value === "true";
+    else if (kind === "number") value = Number(value);
+    else if (kind === "list") {
+      value = value.split(",").map((s) => s.trim()).filter(Boolean)
+        .map((s) => (/^\d+$/.test(s) ? Number(s) : s));
+    }
+    updates[path] = value;
+  });
+  await api("/api/config", { method: "POST", body: JSON.stringify({ updates }) });
+  alert("已保存，配置会在 2 秒内热重载");
+};
+$("#reloadConfig").onclick = loadConfig;
+
+/* ---------------- chat ---------------- */
+function appendChat(who, text, mine = false) {
+  const div = document.createElement("div");
+  div.className = "msg" + (mine ? " me" : "");
+  div.innerHTML = `<div class="who">${who}</div><div class="body">${escapeHtml(text)}</div>`;
+  $("#chatLog").appendChild(div);
+  $("#chatLog").scrollTop = $("#chatLog").scrollHeight;
+}
+
+async function sendChat() {
+  const input = $("#chatInput");
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+  appendChat("我", text, true);
+  $("#chatSend").disabled = true;
+  try {
+    const res = await api("/api/chat", { method: "POST", body: JSON.stringify({ text }) });
+    appendChat("bot", res.text || JSON.stringify(res));
+  } catch (e) {
+    appendChat("系统", String(e));
+  } finally {
+    $("#chatSend").disabled = false;
+  }
+}
+$("#chatSend").onclick = sendChat;
+$("#chatInput").onkeydown = (e) => { if (e.key === "Enter") sendChat(); };
+
+/* ---------------- logs ---------------- */
+function connectWS() {
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  const ws = new WebSocket(`${proto}://${location.host}/ws`);
+  ws.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+    if (data.type !== "log") return;
+    const line = document.createElement("div");
+    line.className = "lv-" + data.level;
+    line.innerHTML = `<span class="t">${data.time}</span><span class="n">${data.name}</span>${escapeHtml(data.message)}`;
+    const box = $("#logs");
+    box.appendChild(line);
+    if (box.childElementCount > 500) box.removeChild(box.firstChild);
+    box.scrollTop = box.scrollHeight;
+  };
+  ws.onclose = () => setTimeout(connectWS, 3000);
+}
+connectWS();
+
+/* ---------------- utils ---------------- */
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const escapeAttr = (s) => escapeHtml(s);
+
+loadStatus();
+setInterval(loadStatus, 5000);
+</script>
+</body>
+</html>

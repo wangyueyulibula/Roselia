@@ -1,0 +1,6 @@
+# 运行必需
+aiohttp>=3.9
+PyYAML>=6.0
+
+# 可选：只有开启 memory.redis.enable 时才需要
+# redis>=5.0

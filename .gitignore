@@ -1,0 +1,31 @@
+# 依赖
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# 运行数据（数据库、日志、缓存、下载的图片）
+data/*
+!data/.gitkeep
+
+# 个人配置：里面会有 api_key 和 QQ 号，不要提交
+config/roselia.yaml
+config/roselia.yaml.bak
+config/roselia.yaml.tmp
+
+# 数据库残留
+*.db
+*.db-wal
+*.db-shm
+
+# 日志
+*.log
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
